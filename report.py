@@ -10,7 +10,7 @@ NOTES = {
     "mixed": "示例与实测日志不能一起分析。请移除示例后重试。",
     "player": "当前并非可测的本地铁驭", "weapon": "没有有效装备", "target": "视野中心附近没有可测对象",
     "crowd": "有多个可见对象", "occluded": "视线受阻", "state": "游戏状态不符",
-    "error": "脚本采样异常，请检查日志中的 Sample error", "controller": "未检测到手柄模式",
+    "error": "脚本采样异常，请检查日志中的 Sample error", "controller": "游戏未处于手柄模式，采样已中断",
     "fire": "按下开火键", "offset": "准星偏离过大或俯仰过陡", "stick": "减速实验需要稳定横推右杆",
     "manual": "右杆有明显输入", "zoom": "开镜状态不稳定", "timing": "时间不连续",
     "motion": "横向位移不足、转向或垂直运动过大", "moving": "参考对象方向发生变化",
@@ -86,7 +86,7 @@ def render(summary):
          '<title>AA Meter · 手柄辅瞄测量</title><style>'+STYLE+'</style><main>',
          '<div class="brand">AA METER / TITANFALL 2</div><h1>手柄辅瞄测量</h1>',
          '<p>观测系数表示这组场景中视角的实际响应。各项分母不同，请分别阅读。缺少证据时显示 —。</p>',
-         f'<div class="bar"><b>{summary["sessions"]} 段录制　 {summary["frames"]} 条测量　 {summary["valid_windows"]} 个有效窗口</b>',
+         f'<div class="bar"><b>{summary["sessions"]} 段录制　 {summary["frames"]} 条手柄采样　 {summary["valid_windows"]} 个有效窗口</b>',
          '<div class="links"><a href="frames.csv">采样数据</a><a href="windows.csv">窗口数据</a><a href="summary.json">JSON</a></div></div>']
     if summary["demo"]:
         s.insert(3, '<aside class="warn"><b>合成示例</b>　这些数字来自已知输入，只用于检验算法。请单独导入游戏日志进行实测。</aside>')
@@ -104,5 +104,5 @@ def render(summary):
 <li>减速比较相似推杆输入下的转向速度。关闭组缺失时无法确定减速量。</li>
 <li>相对原版以同条件关闭组为 0、原版组为 1。约定换算等于该值乘以 0.6，无法用来证明游戏内部常数。</li>
 <li>0 和 1 是显示边界。请结合未裁剪值、样本数量和离散程度判断是否需要重测。相同录制内多个窗口可能相关。</li>
-</ul></aside><footer>AA Meter 1.0.0 · 仅在本地分析 · 测试分组由录制者指定，程序无法验证游戏内的真实开关。</footer></main></html>""")
+</ul></aside><footer>AA Meter 1.0.1 · 仅在本地分析 · 测试分组由录制者指定，程序无法验证游戏内的真实开关。</footer></main></html>""")
     return "".join(s)

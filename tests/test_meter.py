@@ -12,6 +12,32 @@ def run(*sets):
 
 
 class MeterTests(unittest.TestCase):
+    def test_only_controller_frames_exported(self):
+        for effect in meter.EFFECTS:
+            result = run(trial(effect, pad=0))
+            self.assertEqual(result["frames"], 0)
+            self.assertEqual(result["samples"], [])
+            self.assertEqual(result["rejected"]["controller"], 54)
+            self.assertEqual(result["windows"], [])
+            self.assertEqual(result["groups"], [])
+        good = run(trial())
+        mixed = run(trial(), trial(pad=0, value=1))
+        self.assertEqual(mixed["samples"], good["samples"])
+        self.assertEqual(mixed["groups"], good["groups"])
+
+    def test_pad_mode_change_breaks_windows_for_old_and_new_logs(self):
+        for legacy in (True, False):
+            rows = trial()
+            for i in range(4, 54, 9):
+                fields = rows[i+1].split("|")
+                fields[7] = "0"
+                rows[i+1] = "|".join(fields) if legacy else f"AAM1|G|{i}|{i*.025:.5f}|controller"
+            result = run(rows)
+            self.assertEqual(result["rejected"]["controller"], 6)
+            self.assertEqual(result["frames"], 48)
+            self.assertFalse(result["windows"])
+            self.assertTrue(all(f["pad"] == 1 for f in result["samples"]))
+
     def test_known_signals_and_wrapping(self):
         result = meter.analyze(example().splitlines())
         self.assertEqual(result["frames"], 486)

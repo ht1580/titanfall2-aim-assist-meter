@@ -70,6 +70,10 @@ string function AAM_Gap( int index, float elapsed, string reason )
 
 string function AAM_Sample( int index, float elapsed )
 {
+    // Keep time and continuity markers only outside controller mode.
+    if ( !IsControllerModeActive() )
+        return AAM_Gap( index, elapsed, "controller" )
+
     entity player = GetLocalClientPlayer()
     if ( !IsValid( player ) || player != GetLocalViewPlayer() || !IsAlive( player ) ||
          player.IsTitan() || player.IsPhaseShifted() || IsPrivateMatchSpectator( player ) )
@@ -125,10 +129,9 @@ string function AAM_Sample( int index, float elapsed )
     vector bearing = VectorToAngles( center - eye )
     float errorYaw = AngleNormalize( bearing.y - view.y )
     float errorPitch = AngleNormalize( bearing.x - view.x )
-    int pad = IsControllerModeActive() ? 1 : 0
     int attack = player.IsInputCommandHeld( IN_ATTACK ) ? 1 : 0
     string header = format( "AAM1|F|%d|%.5f|%d|%s|%s|%d|%d|%.5f",
-        index, elapsed, file.segment, weapon.GetWeaponClassName(), kind, pad, attack,
+        index, elapsed, file.segment, weapon.GetWeaponClassName(), kind, 1, attack,
         clamp( player.GetZoomFrac(), 0.0, 1.0 ) )
     string sticks = format( "|%.5f|%.5f|%.5f|%.5f",
         InputGetAxis( ANALOG_RIGHT_X ), InputGetAxis( ANALOG_RIGHT_Y ),
@@ -147,7 +150,7 @@ void function AAM_Record( string effect, string phase, string groupID )
             file.previousWeapon = null
         }
     )
-    printt( "[AA Meter] Starts in 2 s. Close console and use controller. Label only. No settings changed." )
+    printt( "[AA Meter] Starts in 2 s. Close console and use controller only. Label only. No settings changed." )
     wait 2.0
     array<string> rows = []
     float startTime = Time()

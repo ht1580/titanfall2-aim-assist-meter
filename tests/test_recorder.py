@@ -11,6 +11,14 @@ SCRIPT = (ROOT/"mod"/"scripts"/"vscripts"/MANIFEST["Scripts"][0]["Path"]).read_t
 
 
 class Contract(unittest.TestCase):
+    def test_controller_gate_before_sampling(self):
+        body = SCRIPT.split("string function AAM_Sample(", 1)[1].split("void function AAM_Record(", 1)[0]
+        gate = re.search(r'if\s*\(\s*!IsControllerModeActive\(\)\s*\)\s*return AAM_Gap\( index, elapsed, "controller" \)', body)
+        self.assertIsNotNone(gate)
+        for start in ("GetLocalClientPlayer()", "GetViewVector()", "InputGetAxis(", "TraceLine("):
+            self.assertLess(gate.end(), body.index(start))
+        self.assertIn("controller", meter.REASONS)
+
     def test_client_command_arity(self):
         self.assertFalse(MANIFEST["RequiredOnClient"])
         for command in MANIFEST["ConCommands"]:

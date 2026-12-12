@@ -16,7 +16,7 @@ from report import render
 
 EFFECTS = ("rotation", "slowdown", "ads")
 PHASES = ("off", "stock", "test")
-REASONS = {"player", "weapon", "target", "crowd", "occluded", "state", "error"}
+REASONS = {"controller", "player", "weapon", "target", "crowd", "occluded", "state", "error"}
 MIN_WINDOWS = 3
 
 
@@ -71,7 +71,9 @@ def parse_row(p, index):
             and max(map(abs, nums[1:5])) <= 1.01 and max(map(abs, nums[5:9])) <= 720
             and 0 < f.distance <= 100000):
         raise ValueError
-    return f
+    # v1.0.0 captured non-controller rows. Convert them to hard boundaries
+    # before they can enter a report, even if the rest of the session is valid.
+    return f if f.pad == 1 else "controller"
 
 
 def sessions(lines, warnings, sources):

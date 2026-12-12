@@ -1,7 +1,7 @@
 {
   "Name": "ht1580.AAMeter",
-  "Description": "Client-only controller measurement for controlled tests. Use aam_start and aam_stop. No input or aim changes.",
-  "Version": "1.0.0",
+  "Description": "Controller-only measurement for controlled tests. Use aam_start and aam_stop. No input or aim changes.",
+  "Version": "1.0.1",
   "LoadPriority": 10,
   "RequiredOnClient": false,
   "ConCommands": [
