@@ -8,6 +8,7 @@ global function AAM_Stop
 struct
 {
     bool autoEnabled = true
+    bool writing = false
     bool autoBusy = false
     bool busy = false
     bool stopping = false
@@ -39,6 +40,33 @@ void function AAM_Auto( array<string> args = [] )
     printt( "[AA Meter] Automatic controller logging enabled." )
 }
 
+// Follow the game clock. Skip missed ticks rather than duplicating a view.
+float function AAM_NextSample( float elapsed, float due )
+{
+    float step = 1.0 / 120.0
+    return elapsed > due + step ? elapsed : due + step
+}
+
+void function AAM_Queue( array<string> rows )
+{
+    while ( file.writing )
+        WaitFrame()
+    file.writing = true
+    thread AAM_FlushAuto( rows )
+}
+
+void function AAM_FlushAuto( array<string> rows )
+{
+    OnThreadEnd(
+        function() : ()
+        {
+            file.writing = false
+        }
+    )
+    printt( "AAM1|B|auto|test|1" )
+    AAM_Write( rows )
+}
+
 void function AAM_AutoLoop( entity player )
 {
     player.EndSignal( "OnDestroy" )
@@ -64,12 +92,19 @@ void function AAM_AutoLoop( entity player )
         file.previousWeapon = null
         array<string> rows = []
         float started = Time()
+        float due = 0.0
         bool inGap = false
-        while ( file.autoEnabled && !file.busy && rows.len() < 200 && GetGameState() == eGameState.Playing )
+        while ( file.autoEnabled && !file.busy && rows.len() < 512 && GetGameState() == eGameState.Playing )
         {
             float elapsed = Time() - started
             if ( elapsed < 0.0 || elapsed >= 4.0 )
                 break
+            if ( elapsed + 0.00001 < due )
+            {
+                WaitFrame()
+                continue
+            }
+            due = AAM_NextSample( elapsed, due )
             try
             {
                 string row = AAM_Sample( rows.len(), elapsed )
@@ -86,13 +121,10 @@ void function AAM_AutoLoop( entity player )
                 printt( "[AA Meter] Sample error. Auto paused.", ex )
                 break
             }
-            wait 0.020
+            WaitFrame()
         }
         if ( rows.len() > 0 )
-        {
-            printt( "AAM1|B|auto|test|1" )
-            AAM_Write( rows )
-        }
+            AAM_Queue( rows )
         file.autoBusy = false
         WaitFrame()
     }
@@ -237,18 +269,25 @@ void function AAM_Record( string effect, string phase, string groupID )
     )
     printt( "[AA Meter] Starts in 2 s. Close console and use controller only. Label only. No settings changed." )
     wait 2.0
-    while ( file.autoBusy )
+    while ( file.autoBusy || file.writing )
         WaitFrame()
     file.segment = 0
     file.previous = null
     file.previousWeapon = null
     array<string> rows = []
     float startTime = Time()
-    while ( !file.stopping && rows.len() < 1500 )
+    float due = 0.0
+    while ( !file.stopping && rows.len() < 3800 )
     {
         float elapsed = Time() - startTime
         if ( elapsed >= 30.0 || elapsed < 0.0 || GetGameState() != eGameState.Playing )
             break
+        if ( elapsed + 0.00001 < due )
+        {
+            WaitFrame()
+            continue
+        }
+        due = AAM_NextSample( elapsed, due )
         try
         {
             rows.append( AAM_Sample( rows.len(), elapsed ) )
@@ -259,7 +298,7 @@ void function AAM_Record( string effect, string phase, string groupID )
             printt( "[AA Meter] Sample error. Stopping.", ex )
             break
         }
-        wait 0.020
+        WaitFrame()
     }
 
     // Deferred output keeps console/file logging out of the measurement loop.
@@ -273,7 +312,7 @@ void function AAM_Write( array<string> rows )
     foreach ( int i, string row in rows )
     {
         printt( row )
-        if ( i % 10 == 9 )
+        if ( i % 12 == 11 )
             WaitFrame()
     }
     printt( format( "AAM1|E|%d", rows.len() ) )

@@ -17,7 +17,7 @@ NOTES = {
     "motion": "横向位移不足、转向或垂直运动过大", "moving": "参考对象方向发生变化",
     "center": "开镜初始偏角太小", "unstable": "摇杆幅度或垂直视角不稳", "jump": "时间过短或视角跳变",
     "bad_record": "记录损坏或缺行，整段已排除", "incomplete": "录制未结束，整段已排除",
-    "missing": "没有完整记录。请确认记录器已加载，进入多人对局用手柄操作至少 10 秒，再导入本局 nslog。",
+    "missing": "没有完整记录。请确认记录器已加载，进入多人对局用手柄操作至少 10 秒，再导入本次测量日志。",
     "short": "没有合格窗口。跟随时保持横移且松开右杆，减速时稳住右杆，开镜实验要完成全程。",
     "need_test": "每组至少要有 3 个合格的待测窗口。", "need_off": "缺少 3 个合格 off 窗口。",
     "need_stock": "缺少 3 个合格 stock 窗口。", "mismatch_off": "关闭组距离或输入条件不匹配。",
@@ -90,6 +90,27 @@ def panel(g):
     return "".join(s)+"</article>"
 
 
+def headline(summary):
+    e = summary.get("estimate")
+    rate = summary.get("sample_hz")
+    hz = f"连续采样 {rate:.1f} Hz" if rate else "采样频率待测"
+    heading = f'<article><div class="row"><h2>实测旋转跟随系数</h2><small>{hz}</small></div>'
+    if not e:
+        return heading + '<div class="big">—</div><p>没有足够的旋转跟随样本。松开右杆、保持单一目标靠近准星，用左杆往返横移，至少取得 3 个合格窗口。</p></article>'
+    title = f'{KIND[e["kind"]]} · {ZOOM[e["zoom"]]} · {escape(e["gun"])}'
+    group = "自动" if e["group"] == "auto" else "手动组 " + e["group"]
+    method = "两向中位数等权" if e["balanced"] else "合并中位数，建议补足双向移动"
+    baseline = "已扣除关闭组" if e["offset"] is not None else "未扣除关闭组"
+    note = ""
+    if e["q75"]-e["q25"] > .2 or not 0 <= e["raw"] <= 1:
+        note = '<p class="warn">波动较大或超出显示范围，请核对未裁剪值并重复测量。</p>'
+    return (heading + f'<div class="big" style="color:var(--mint)">{fmt(e["value"])}</div>'
+            f'<p>{group} · {title} · {e["n"]} 个窗口 · 负向 / 正向 {e["sides"][0]} / {e["sides"][1]}</p>'
+            f'<p>中间 50% 的窗口 {fmt(e["q25"])} 至 {fmt(e["q75"])} · 未裁剪 {fmt(e["raw"])} · {method} · {baseline}</p>'
+            '<p>按目标与视角的实际水平角度变化估算。这个数描述本次跟随表现，不能直接读出内部设置。下方分组使用合并中位数，双向样本不均时可能与此数不同。</p>'
+            + note + '</article>')
+
+
 def render(summary):
     s = ['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
          '<title>AA Meter · 手柄辅瞄测量</title><style>'+STYLE+'</style><main>',
@@ -97,6 +118,7 @@ def render(summary):
          '<p>观测系数表示这组场景中视角的实际响应。各项分母不同，请分别阅读。缺少证据时显示 —。</p>',
          f'<div class="bar"><b>{summary["sessions"]} 个记录片段　 {summary["frames"]} 条手柄采样　 {summary["valid_windows"]} 个有效窗口</b>',
          '<div class="links"><a href="frames.csv">采样数据</a><a href="windows.csv">窗口数据</a><a href="summary.json">JSON</a></div></div>']
+    s.append(headline(summary))
     if summary["demo"]:
         s.insert(3, '<aside class="warn"><b>合成示例</b>　这些数字来自已知输入，只用于检验算法。请单独导入游戏日志进行实测。</aside>')
     if summary.get("auto_chunks"):
@@ -115,5 +137,5 @@ def render(summary):
 <li>减速比较相似推杆输入下的转向速度。关闭组缺失时无法确定减速量。</li>
 <li>相对原版以同条件关闭组为 0、原版组为 1。约定换算等于该值乘以 0.6，无法用来证明游戏内部常数。</li>
 <li>0 和 1 是显示边界。请结合未裁剪值、样本数量和离散程度判断是否需要重测。相同录制内多个窗口可能相关。</li>
-</ul></aside><footer>AA Meter 1.1.0 · 仅在本地分析 · 测试分组由录制者指定，程序无法验证游戏内的真实开关。</footer></main></html>""")
+</ul></aside><footer>AA Meter 1.2.0 · 仅在本地分析 · 测试分组由录制者指定，程序无法验证游戏内的真实开关。</footer></main></html>""")
     return "".join(s)

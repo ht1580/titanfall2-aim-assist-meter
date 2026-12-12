@@ -22,7 +22,7 @@ class Contract(unittest.TestCase):
         self.assertIn('bool autoEnabled = true', SCRIPT)
         self.assertIn('AAM1|B|auto|test|1', SCRIPT)
         self.assertIn('file.autoEnabled = false', SCRIPT)
-        self.assertIn('while ( file.autoBusy )', SCRIPT)
+        self.assertIn('while ( file.autoBusy || file.writing )', SCRIPT)
 
     def test_controller_gate_before_sampling(self):
         body = SCRIPT.split("string function AAM_Sample(", 1)[1].split("void function AAM_Record(", 1)[0]

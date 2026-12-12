@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AA Meter 1.1.0 · 从零开始测量手柄辅瞄</title>
+<title>AA Meter 1.2.0 · 从零开始测量手柄辅瞄</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#1c2f42;font:16px/1.8 "Microsoft YaHei",sans-serif}
 main,header>div{width:min(1060px,94%);margin:auto}header{background:#0d2033;color:#f4f8fc;padding:36px 0}h1{font-size:clamp(25px,4vw,39px);line-height:1.3;margin:12px 0}header p{color:#d8e7f1}header b{color:#87e7d6;letter-spacing:2px;font-size:14px}
@@ -7,9 +7,9 @@ nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}nav a{padding:9px 16px;
 main{padding:24px 0 100px}h2{font-size:23px;line-height:1.5;border-top:2px solid #c7d8e3;padding-top:22px;margin:40px 0 14px}a{color:#005d91;text-underline-offset:4px}strong{color:#093d61}.table{overflow:auto;background:white;border:1px solid #d3dee6;border-radius:10px}table{border-collapse:collapse;width:100%;min-width:610px}
 td,th{text-align:left;padding:12px 16px;vertical-align:top;border-bottom:1px solid #e0e8ed}th{color:#124159;background:#e2eff4}td:last-child a{white-space:nowrap}code{font:600 15px/1.5 Consolas,monospace;background:#e4f4f0;color:#065748;border-radius:4px;display:inline-block;padding:4px 8px;overflow-wrap:anywhere;user-select:all}
 li{margin-bottom:11px}ol,ul{padding-left:26px}li::marker{color:#097367;font-weight:bold}footer{margin-top:36px} @media print{body{background:white;color:#000;font-size:11pt}nav,footer{display:none}header{padding:0}header,header p,header b{background:white;color:#142e42}h2{break-after:avoid}tr{break-inside:avoid}main{width:100%}}
-</style><body><header id="top"><div><b>AA METER　/　1.1.0　·　WINDOWS X64</b>
+</style><body><header id="top"><div><b>AA METER　/　1.2.0　·　WINDOWS X64</b>
 <h1>装一次，玩一局，拖入日志</h1><p>无需安装 Python，无需自建服务器。没有联网时，也能看示例或计算已经录好的日志。</p>
-<nav><a href="examples/report/index.html">打开离线示例报告 ↗</a><a href="#step2">安装记录器</a><a href="#step4">自动记录</a><a href="#step5">导入日志</a><a href="#step8">遇到问题</a></nav>
+<nav><a href="examples/report/index.html">打开离线示例报告 ↗</a><a href="#step2">安装模组和插件</a><a href="#step4">自动记录</a><a href="#step5">导入日志</a><a href="#step8">遇到问题</a></nav>
 </div></header><main>
 
 <div class="table"><table>
@@ -48,11 +48,11 @@ li{margin-bottom:11px}ol,ul{padding-left:26px}li::marker{color:#097367;font-weig
 </tr>
 </tbody>
 </table></div>
-<p><strong>正常使用只需三步。</strong> 把 mods 里的 ht1580.AAMeter 文件夹放进当前游戏配置的 mods，进多人对局使用手柄，结束后把本局 nslog 拖到 AA-Meter.exe。全程不用输入命令。</p>
-<p><strong>两个文件各做一件事。</strong> 游戏里的记录器负责把数据写进本局日志。Windows 上的分析程序负责读取日志、算出结果。录制时不用开分析程序，分析时也不用开游戏。服务器端无需安装 AA Meter。软件不提供游戏服务器，也不会代替游戏模拟目标。</p>
+<p><strong>正常使用只需三步。</strong> 把包内 mods 和 plugins 里的两个项目分别放到当前配置目录，进多人对局使用手柄，结束后把独立日志拖到 AA-Meter.exe。全程不用输入命令。</p>
+<p>游戏里的记录器负责采样，插件从本次启动的 Northstar 日志中提取完整的 AA Meter 片段，写到模组目录。Windows 上的分析程序负责读取日志、算出结果。录制时不用开分析程序，分析时也不用开游戏。服务器端无需安装 AA Meter。软件不提供游戏服务器，也不会代替游戏模拟目标。</p>
 <h2 id="step1">1　下载、解压，先验证一次</h2>
 <ol>
-<li>从发布页的 <strong>Assets</strong> 选择 <strong>AA-Meter-1.1.0-Windows-x64.zip</strong>。如果只看到一堆 .py 文件，你下载的是开发源码。回到发布页选择上述完整包。</li>
+<li>从发布页的 <strong>Assets</strong> 选择 <strong>AA-Meter-1.2.0-Windows-x64.zip</strong>。如果只看到一堆 .py 文件，你下载的是开发源码。回到发布页选择上述完整包。</li>
 <li>在 Windows 文件资源管理器中右键压缩包，选择 <strong>全部解压</strong>，放到自己有写入权限的目录，例如桌面上的 AA-Meter 文件夹。打开解压后的目录。不要直接在压缩包窗口里运行。</li>
 <li>双击 <strong>00-先看这里.html</strong> 可离线阅读本指南。双击 <strong>examples → report → index.html</strong> 查看已经生成的示例报告。</li>
 <li>想确认程序在你的电脑上也能运行，请将 <strong>examples</strong> 里的 <strong>synthetic.txt</strong> 拖到 <strong>AA-Meter.exe</strong> 图标上。也可以双击程序，在文件选择窗口选中 synthetic.txt 并打开。程序不需要管理员权限，当前 EXE 未做数字签名。</li>
@@ -72,6 +72,10 @@ li{margin-bottom:11px}ol,ul{padding-left:26px}li::marker{color:#097367;font-weig
 <td>分析日志，保留在解压目录即可</td>
 </tr>
 <tr>
+<td>plugins → AAMeterLog.dll</td>
+<td>在模组目录生成独立日志，需支持 v3 插件接口的 Windows x64 加载器</td>
+</tr>
+<tr>
 <td>mods → ht1580.AAMeter</td>
 <td>只有要录制自己数据的人才需要复制这个文件夹</td>
 </tr>
@@ -89,8 +93,8 @@ li{margin-bottom:11px}ol,ul{padding-left:26px}li::marker{color:#097367;font-weig
 </tr>
 </tbody>
 </table></div>
-<p>从 1.0.x 升级时同时替换记录器和 EXE。旧版记录器需要手动开始，新版会自动记录。</p>
-<h2 id="step2">2　只在自己电脑上装记录器</h2>
+<p>升级时先备份旧日志，再同步更新模组、插件和 EXE。不同版本产生的 AA Meter 日志可以用新程序读取。</p>
+<h2 id="step2">2　在自己电脑上装记录器和日志插件</h2>
 <p><strong>如果已有 AA Meter 录制日志，直接跳至第 5 步。</strong> 单独测量不要求安装 AimAssistScale。只有需要方便地切换手柄强度做对照时，才考虑搭配该模组。</p>
 <ol>
 <li><p>完全退出游戏。Steam 用户在库里右键《Titanfall 2》，选择「管理 → 浏览本地文件」。看到 Titanfall2.exe 的目录就是游戏根目录。</p>
@@ -105,6 +109,8 @@ li{margin-bottom:11px}ol,ul{padding-left:26px}li::marker{color:#097367;font-weig
 <p><code>Titanfall2\R2Vanilla\mods\ht1580.AAMeter\mod.json</code></p>
 <p><code>Titanfall2\R2Northstar\mods\ht1580.AAMeter\mod.json</code></p>
 </li>
+<li><p>从解压包的 plugins 文件夹复制 <strong>AAMeterLog.dll</strong> 到同一个配置目录下的 plugins。如果没有这个文件夹，可新建一个。例如使用 R2Vanilla 时检查 <strong>Titanfall2 → R2Vanilla → plugins → AAMeterLog.dll</strong>。不要将它放入 mods 里的子文件夹。</p>
+</li>
 </ol>
 <p>如果路径中出现两层连续的 mods 或 ht1580.AAMeter，说明多套了一层。AA-Meter.exe 留在原来的解压目录，不用放入 plugins，也无需修改游戏配置。</p>
 <h2 id="step3">3　没有自己的服务器，怎么找地方测</h2>
@@ -115,7 +121,7 @@ li{margin-bottom:11px}ol,ul{padding-left:26px}li::marker{color:#097367;font-weig
 </ul>
 <p>开始前先确认角色已出生、存活、在地面上以铁驭视角活动。不要进入泰坦、观战或相位状态。选择一块空地，让准星附近只有一个清晰可见的敌方对象。友军、墙壁和训练场景里的普通道具不能代替它。</p>
 <h2 id="step4">4　正常玩一局，自动记录</h2>
-<p><strong>不用启动 EXE，不用打开控制台，也不用挑选测量项目。</strong> 多人地图载入后，记录器自动等待比赛开始。你以铁驭出生，用手柄操作，就会自动采样。每隔约 4 秒将一个片段写到当前 Northstar 的 nslog 日志中，不会额外生成名为 AA Meter 的日志。退出时，最后一个尚未写完的片段可能丢失，前面写完整的仍可计算。</p>
+<p><strong>不用启动 EXE，不用打开控制台，也不用挑选测量项目。</strong> 多人地图载入后，记录器自动等待比赛开始。你以铁驭出生，用手柄操作，就会自动采样。目标每秒采样 120 次，每隔约 4 秒写出一个片段。日志插件将完整片段自动保存到模组目录，加载器可能延迟刷新。退出时，最后一个尚未写完的片段可能丢失，前面写完整的仍可计算。</p>
 <p>想提高第一次出结果的机会，可以做下面几个动作。每种动作重复几次，尽量保持一个目标靠近准星。开火、快速转身、目标重叠等片段会被筛掉。</p>
 <ul>
 <li><strong>旋转跟随</strong>　松开右杆，用左杆平稳横移，让目标多次经过准星附近。自己站定、对方横移也可以。</li>
@@ -125,12 +131,13 @@ li{margin-bottom:11px}ol,ul{padding-left:26px}li::marker{color:#097367;font-weig
 <p>第一次建议保留约 30 秒操作。做完最后一次动作后继续在局内停留几秒，再正常退出。测试期间不要更改倍率或灵敏度。同一批日志中相同项目、装备、目标类型和姿态的自动数据会合并统计。若要比较不同设置，分次启动游戏并分别分析日志。</p>
 <h2 id="step5">5　找到本局日志，交给程序计算</h2>
 <ol>
-<li>进入实际启动的配置文件夹，打开 <strong>logs</strong>。例如 R2Vanilla 用户在 Titanfall2 → R2Vanilla → logs 查找。用 R2Northstar 启动的就去 R2Northstar → logs。</li>
-<li>按修改日期从新到旧排序，选择与录制时间相符的 <strong>nslog日期 时间.txt</strong>。可以用记事本打开，搜索 <strong>AAM1|B|</strong> 和 <strong>AAM1|E|</strong>。一段完整录制应当同时有开头和结尾。普通游戏旧日志、AimAssistScale.log、崩溃转储和录像都不能补算。</li>
+<li>进入实际使用的配置目录，然后依次打开 <strong>mods → ht1580.AAMeter → logs</strong>。本次游戏启动的首个完整片段写出后生成独立文件。比如使用 R2Vanilla 时，位置为 <strong>Titanfall2 → R2Vanilla → mods → ht1580.AAMeter → logs</strong>。</li>
+<li>按修改时间从新到旧排序，选择相应的 <strong>AA-Meter-日期-时间-毫秒-进程号.log</strong>。一个文件可能包含多个回合。若没有独立日志，先正常退出游戏，去该配置目录的 <strong>logs</strong> 查找本次 nslog 文本文件。两者只选择一份。未装记录器的旧游戏日志无法补算。</li>
 <li>把日志复制到桌面新文件夹，保留原文件。将复制的日志拖到 <strong>AA-Meter.exe</strong> 上。也可以双击程序选择文件。同一组三次录制若在一份日志里，只选它一次。如果分散在多个日志里，将它们放在同一目录，一次多选后打开。</li>
 <li>新报告会生成在<strong>第一份输入日志旁边</strong>的 AA-Report-日期时间 文件夹。浏览器显示的是本机 HTML 文件。需要重新查看时双击 <strong>index.html</strong>，不需要连接网站或搭建任何服务。</li>
 </ol>
 <h2 id="step6">6　报告先看哪一个数字</h2>
+<p>先看顶部 <strong>实测旋转跟随系数</strong>。例如 0.300 表示目标相对你所在位置的水平方位变化 4° 时，视角大致同向跟随 1.2°。无需提前知道系数，程序直接用记录的运动推算。数值旁标出有效窗口数、负向和正向样本数、中间 50% 的窗口范围以及连续采样频率。波动大时请重复测试。该数值只描述水平跟随，不能证明引擎内部存在同名常量。</p>
 <p>自动记录的报告会显示「自动记录 · 手柄」，只列有样本的项目。先看「有效窗口」。程序会把连续且动作合格的一小段采样算作一个窗口。同一项目和条件至少需要 <strong>3 个合格窗口</strong>，一段录制里可以产生多个窗口。一份日志就能估算旋转跟随或开镜拉入的表观结果。缺少合格片段时，见第 8 步。</p>
 <div class="table"><table>
 <thead>
@@ -257,8 +264,12 @@ li{margin-bottom:11px}ol,ul{padding-left:26px}li::marker{color:#097367;font-weig
 <td>保存报错附近的几行日志和加载器版本。不要把异常中断当成辅瞄为零。</td>
 </tr>
 <tr>
+<td>没有生成独立日志</td>
+<td>检查加载器是否支持 v3 插件，DLL 和模组是否位于同一个配置目录，模组目录是否可写。退出后可直接分析本次 nslog。</td>
+</tr>
+<tr>
 <td>报告显示没有完整录制</td>
-<td>确认是本局 nslog。搜索 Auto ready 和 AAM1，检查是否已装 1.1.0 的记录器。在正式比赛使用手柄持续操作至少 10 秒后再导入。</td>
+<td>确认是本局 nslog。搜索 Auto ready 和 AAM1，检查是否已装 1.2.0 的记录器。在正式比赛使用手柄持续操作至少 10 秒后再导入。</td>
 </tr>
 <tr>
 <td>没有有效窗口</td>
@@ -276,6 +287,6 @@ li{margin-bottom:11px}ol,ul{padding-left:26px}li::marker{color:#097367;font-weig
 </table></div>
 <h2 id="step9">9　反馈与卸载</h2>
 <p>只看结果时打开 index.html。需要别人帮忙判断时优先分享 summary.json 或报告截图。frames.csv 是手柄采样，windows.csv 是合格窗口。原始游戏日志可能包含个人信息，不要直接公开整份日志。</p>
-<p>关闭游戏后，从实际使用的 mods 文件夹移走 ht1580.AAMeter 即可停止记录。分析程序无需系统卸载。已有报告可独立保留。</p>
+<p>关闭游戏后，先另存需要的报告和日志，再移走 mods 里的 ht1580.AAMeter 和 plugins 里的 AAMeterLog.dll。分析程序无需系统卸载。已有报告可独立保留。</p>
 <p><strong>验证范围</strong>　Windows 离线分析、示例报告和日志解析已经验证。自动记录的实机兼容性、性能开销和测量误差仍需在游戏中验证。</p>
 <footer><a href="#top">回到顶部 ↑</a></footer></main></body></html>

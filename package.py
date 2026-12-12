@@ -16,6 +16,7 @@ def pack(exe):
     zip_path = exe.parent/("AA-Meter-"+manifest["Version"]+"-Windows-x64.zip")
     files = {name: ROOT/name for name in ("00-先看这里.html", "QUICKSTART.md", "README.md", "METHOD.md", "examples/synthetic.txt")}
     files["AA-Meter.exe"] = exe
+    files["plugins/AAMeterLog.dll"] = exe.with_name("AAMeterLog.dll")
     for member in ["mod.json"] + ["mod/scripts/vscripts/"+x["Path"] for x in manifest["Scripts"]]:
         files["mods/"+manifest["Name"]+"/"+member] = mod/member
     with tempfile.TemporaryDirectory() as temp:

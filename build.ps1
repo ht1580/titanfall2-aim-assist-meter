@@ -7,6 +7,12 @@ Set-Location -LiteralPath $PSScriptRoot
 New-Item -ItemType Directory -Force -Path $OutputDir,$WorkDir | Out-Null
 python -m unittest discover -s tests
 if ($LASTEXITCODE) { throw 'Tests failed' }
+$OutputDir = (Resolve-Path -LiteralPath $OutputDir).Path
+$WorkDir = (Resolve-Path -LiteralPath $WorkDir).Path
+& "$PSScriptRoot\logger\build.bat" $OutputDir $WorkDir
+if ($LASTEXITCODE) { throw 'Logger build failed' }
+python tests/logger_host.py (Join-Path $OutputDir 'AAMeterLog.dll')
+if ($LASTEXITCODE) { throw 'Logger integration test failed' }
 python -m PyInstaller --noconfirm --clean --log-level WARN --onefile --noupx --console --name AA-Meter --specpath $WorkDir --workpath $WorkDir --distpath $OutputDir meter.py
 if ($LASTEXITCODE) { throw 'Build failed' }
 $report = Join-Path $WorkDir ("smoke-" + [guid]::NewGuid().ToString("N"))

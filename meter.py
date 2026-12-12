@@ -112,7 +112,7 @@ def sessions(lines, warnings, sources):
                         raise ValueError
                     yield header, rows
                     header = None
-                elif len(rows) < 2500:
+                elif len(rows) < 4096:
                     rows.append(parse_row(p, len(rows)))
                 else:
                     raise ValueError
@@ -296,18 +296,50 @@ def summarize(key, buckets):
     return item
 
 
+def rotation_estimate(groups, windows_by_key):
+    """Estimate horizontal follow from measured motion, without a stock constant."""
+    estimates = []
+    for g in groups:
+        if g["effect"] != "rotation" or g["raw"] is None:
+            continue
+        key = tuple(g[k] for k in ("effect", "group", "gun", "kind", "zoom", "direction"))
+        rows = windows_by_key[key]["test"]
+        samples = [w["response"] for w in rows]
+        sides = [[w["response"] for w in rows if sign*w["target_yaw"] > 0] for sign in (-1, 1)]
+        balanced = min(map(len, sides)) >= MIN_WINDOWS
+        # Balance the two directions only when each has independent support.
+        raw = st.mean(map(st.median, sides)) if balanced else st.median(samples)
+        offset = None
+        if "need_off" not in g["notes"] and "mismatch_off" not in g["notes"] and "off" in g["phases"]:
+            offset = g["phases"]["off"]["median"]
+        raw -= offset or 0.0
+        low, _, high = st.quantiles(samples, n=4, method="inclusive")
+        estimates.append(dict(value=bound(raw), raw=raw, n=len(samples), directions=sum(bool(x) for x in sides),
+                              balanced=balanced, sides=list(map(len, sides)), q25=low-(offset or 0.0),
+                              q75=high-(offset or 0.0), offset=offset, group=g["group"], gun=g["gun"],
+                              kind=g["kind"], zoom=g["zoom"]))
+    # Never pool incompatible settings or mix auto observations with manual trials.
+    return max(estimates, key=lambda e: (e["group"] == "auto", e["n"], e["balanced"]), default=None)
+
+
 def analyze(lines):
     warnings, rejected = Counter(), Counter()
     groups = defaultdict(lambda: defaultdict(list))
     sources = set()
-    result = dict(sessions=0, auto_chunks=0, frames=0, samples=[], windows=[], rejected=rejected, warnings=warnings)
+    seconds = 0.0
+    intervals = 0
+    result = dict(estimate=None, sample_hz=None, sessions=0, auto_chunks=0, frames=0, samples=[], windows=[], rejected=rejected, warnings=warnings)
     for sid, ((mode, phase, group), rows) in enumerate(sessions(lines, warnings, sources), 1):
         result["sessions"] += 1
         auto = mode == "auto"
         result["auto_chunks"] += int(auto)
         base = dict(session=sid, effect=mode, phase=phase, group=group)
+        previous = None
         for f in rows:
             if isinstance(f, Frame):
+                if previous is not None and 0 < f.t - previous.t <= .09:
+                    seconds += f.t - previous.t
+                    intervals += 1
                 if auto:
                     # Count each sample once, even though three different windows are tested.
                     reasons = [reject_frame(f, e) for e in EFFECTS]
@@ -319,6 +351,7 @@ def analyze(lines):
                 result["samples"].append(dict(**base, **asdict(f), filter=why))
             elif auto:
                 rejected[f] += 1
+            previous = f if isinstance(f, Frame) else None
 
         for effect in (EFFECTS if auto else (mode,)):
             base["effect"] = effect
@@ -347,6 +380,8 @@ def analyze(lines):
         return result
     result["frames"] = len(result["samples"])
     result["groups"] = [summarize(k, v) for k, v in sorted(groups.items())]
+    result["estimate"] = rotation_estimate(result["groups"], groups)
+    result["sample_hz"] = intervals / seconds if seconds else None
     if not result["sessions"]:
         warnings["missing"] += 1
     elif not result["windows"]:
@@ -392,7 +427,7 @@ def main():
         from tkinter import Tk, filedialog
         app = Tk()
         app.withdraw()
-        args.logs = list(map(Path, filedialog.askopenfilenames(title="选择同一组实验的 nslog 日志",
+        args.logs = list(map(Path, filedialog.askopenfilenames(title="选择 AA Meter 专用日志或 Northstar 日志",
                          filetypes=[("Northstar logs", "*.txt *.log"), ("All", "*.*")])))
         app.destroy()
         if not args.logs:
