@@ -1,0 +1,27 @@
+{
+  "Name": "ht1580.AAMeter",
+  "Description": "Client-only controller measurement for controlled tests. Use aam_start and aam_stop. No input or aim changes.",
+  "Version": "1.0.0",
+  "LoadPriority": 10,
+  "RequiredOnClient": false,
+  "ConCommands": [
+    {
+      "Name": "aam_start",
+      "Function": "AAM_Start",
+      "Context": "CLIENT",
+      "HelpString": "Start a 30 second measurement. aam_start [rotation|slowdown|ads] [test|off|stock] [1-9]. Labels do not change any game setting."
+    },
+    {
+      "Name": "aam_stop",
+      "Function": "AAM_Stop",
+      "Context": "CLIENT",
+      "HelpString": "Stop capture and flush the measurements into the Northstar client log."
+    }
+  ],
+  "Scripts": [
+    {
+      "Path": "aa_meter.nut",
+      "RunOn": "CLIENT && MP"
+    }
+  ]
+}
