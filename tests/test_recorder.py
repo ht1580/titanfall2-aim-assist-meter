@@ -11,6 +11,19 @@ SCRIPT = (ROOT/"mod"/"scripts"/"vscripts"/MANIFEST["Scripts"][0]["Path"]).read_t
 
 
 class Contract(unittest.TestCase):
+    def test_auto_arm_after_client_initialization(self):
+        cfg = MANIFEST["Scripts"][0]
+        self.assertEqual(cfg["RunOn"], "CLIENT && MP")
+        self.assertEqual(cfg["ClientCallback"]["After"], "AAM_Init")
+        self.assertIn("global function AAM_Init", SCRIPT)
+        self.assertIn("AddCallback_OnClientScriptInit( AAM_Attach )", SCRIPT)
+        self.assertIn('player.EndSignal( "OnDestroy" )', SCRIPT)
+        self.assertIn('GetMapName() == "mp_lobby"', SCRIPT)
+        self.assertIn('bool autoEnabled = true', SCRIPT)
+        self.assertIn('AAM1|B|auto|test|1', SCRIPT)
+        self.assertIn('file.autoEnabled = false', SCRIPT)
+        self.assertIn('while ( file.autoBusy )', SCRIPT)
+
     def test_controller_gate_before_sampling(self):
         body = SCRIPT.split("string function AAM_Sample(", 1)[1].split("void function AAM_Record(", 1)[0]
         gate = re.search(r'if\s*\(\s*!IsControllerModeActive\(\)\s*\)\s*return AAM_Gap\( index, elapsed, "controller" \)', body)

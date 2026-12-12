@@ -7,6 +7,7 @@ ZOOM = {"zoom": "稳定开镜", "hip": "腰射", "transition": "开镜过渡"}
 CONTROL = {"rotation": "水平角速度 °/s", "slowdown": "右杆 X", "ads": "起始偏角 °"}
 PHASE = {"off": "关闭组", "stock": "原版组", "test": "待测组"}
 NOTES = {
+    "speed_only": "已测得扫过目标时的转速。计算减速比例还需要同条件关闭组。",
     "mixed": "示例与实测日志不能一起分析。请移除示例后重试。",
     "player": "当前并非可测的本地铁驭", "weapon": "没有有效装备", "target": "视野中心附近没有可测对象",
     "crowd": "有多个可见对象", "occluded": "视线受阻", "state": "游戏状态不符",
@@ -16,9 +17,9 @@ NOTES = {
     "motion": "横向位移不足、转向或垂直运动过大", "moving": "参考对象方向发生变化",
     "center": "开镜初始偏角太小", "unstable": "摇杆幅度或垂直视角不稳", "jump": "时间过短或视角跳变",
     "bad_record": "记录损坏或缺行，整段已排除", "incomplete": "录制未结束，整段已排除",
-    "missing": "没有完整的 AAM1 录制。请在对局使用 aam_start，等 Saved 后再导入对应的 nslog。",
+    "missing": "没有完整记录。请确认记录器已加载，进入多人对局用手柄操作至少 10 秒，再导入本局 nslog。",
     "short": "没有合格窗口。跟随时保持横移且松开右杆，减速时稳住右杆，开镜实验要完成全程。",
-    "need_test": "每组至少要有 3 个合格的 test 窗口。", "need_off": "缺少 3 个合格 off 窗口。",
+    "need_test": "每组至少要有 3 个合格的待测窗口。", "need_off": "缺少 3 个合格 off 窗口。",
     "need_stock": "缺少 3 个合格 stock 窗口。", "mismatch_off": "关闭组距离或输入条件不匹配。",
     "mismatch_stock": "原版组距离或输入条件不匹配。", "outside": "原始值超出 0–1，检查手动输入及场景差异。",
     "uncalibrated": "尚未扣除关闭组，仅表示表观响应。", "spread": "窗口之间波动较大，建议重复实验。",
@@ -57,18 +58,26 @@ def metric(name, value, detail, color, scale=1):
 
 def panel(g):
     e = g["effect"]
+    label = "自动记录" if g["group"] == "auto" else "组 " + g["group"]
     title = f'{KIND[g["kind"]]} · {ZOOM[g["zoom"]]} · {escape(g["gun"])}'
     if g["direction"]:
         title += " · " + g["direction"]
-    s = [f'<article><div class="row"><h2>{EFFECT[e]} / 组 {g["group"]}</h2><div class="meta">{title}</div></div>',
-         '<div class="metrics">',
-         metric("观测系数 · 0–1", g["score"], "未裁剪 " + fmt(g["raw"]), "#70ebcb"),
-         metric("相对原版 · 0–1", g["relative"], "未裁剪 " + fmt(g["relative_raw"]), "#88baff"),
-         metric("约定换算 · 0–0.6", g["nominal"], "原版按 0.6 计，仅供对照", "#cab1ff", .6),
+    auto = g["group"] == "auto"
+    s = [f'<article><div class="row"><h2>{EFFECT[e]} / {label}</h2><div class="meta">{title}</div></div>',
+         '<div class="metrics">']
+    if auto and e == "slowdown":
+        speed = fmt(g["phases"]["test"]["median"]) if g["phases"]["test"]["n"] >= 3 else "—"
+        s.append(f'<div>扫过目标的转速<div class="big">{speed} °/s</div><small>需要关闭组才能换算减速比例</small></div>')
+    else:
+        s.append(metric("观测系数 · 0–1", g["score"], "未裁剪 " + fmt(g["raw"]), "#70ebcb"))
+    if not auto:
+        s.append(metric("相对原版 · 0–1", g["relative"], "未裁剪 " + fmt(g["relative_raw"]), "#88baff"))
+        s.append(metric("约定换算 · 0–0.6", g["nominal"], "原版按 0.6 计，仅供对照", "#cab1ff", .6))
+    s.extend([
          '</div><div class="scroll"><table><thead><tr><th>采集组</th><th>窗口</th>',
          '<th>响应中位数'+(' °/s' if e == "slowdown" else '')+'</th><th>中位绝对偏差</th>',
-         '<th>距离</th><th>'+CONTROL[e]+'</th></tr></thead><tbody>']
-    for phase, label in PHASE.items():
+         '<th>距离</th><th>'+CONTROL[e]+'</th></tr></thead><tbody>'])
+    for phase, label in ({"test": "本次观测"} if auto else PHASE).items():
         p = g["phases"].get(phase)
         if p:
             s.append(f'<tr><td>{label}</td><td>{p["n"]}</td><td>{fmt(p["median"])}</td>'
@@ -86,10 +95,12 @@ def render(summary):
          '<title>AA Meter · 手柄辅瞄测量</title><style>'+STYLE+'</style><main>',
          '<div class="brand">AA METER / TITANFALL 2</div><h1>手柄辅瞄测量</h1>',
          '<p>观测系数表示这组场景中视角的实际响应。各项分母不同，请分别阅读。缺少证据时显示 —。</p>',
-         f'<div class="bar"><b>{summary["sessions"]} 段录制　 {summary["frames"]} 条手柄采样　 {summary["valid_windows"]} 个有效窗口</b>',
+         f'<div class="bar"><b>{summary["sessions"]} 个记录片段　 {summary["frames"]} 条手柄采样　 {summary["valid_windows"]} 个有效窗口</b>',
          '<div class="links"><a href="frames.csv">采样数据</a><a href="windows.csv">窗口数据</a><a href="summary.json">JSON</a></div></div>']
     if summary["demo"]:
         s.insert(3, '<aside class="warn"><b>合成示例</b>　这些数字来自已知输入，只用于检验算法。请单独导入游戏日志进行实测。</aside>')
+    if summary.get("auto_chunks"):
+        s.append('<aside><h3>自动记录 · 手柄</h3><p>自动片段按项目分别估算。旋转跟随和开镜拉入显示观测值，准星减速可查看转速。没有单独录制的对照时，不推算相对原版倍率。自动片段与手动实验分开统计。</p></aside>')
     for k, n in summary["warnings"].items():
         s.append(f'<p class="warn">{NOTES[k]} × {n}</p>')
     for g in sorted(summary["groups"], key=lambda g: (g["group"], ["rotation", "slowdown", "ads"].index(g["effect"]))):
@@ -104,5 +115,5 @@ def render(summary):
 <li>减速比较相似推杆输入下的转向速度。关闭组缺失时无法确定减速量。</li>
 <li>相对原版以同条件关闭组为 0、原版组为 1。约定换算等于该值乘以 0.6，无法用来证明游戏内部常数。</li>
 <li>0 和 1 是显示边界。请结合未裁剪值、样本数量和离散程度判断是否需要重测。相同录制内多个窗口可能相关。</li>
-</ul></aside><footer>AA Meter 1.0.1 · 仅在本地分析 · 测试分组由录制者指定，程序无法验证游戏内的真实开关。</footer></main></html>""")
+</ul></aside><footer>AA Meter 1.1.0 · 仅在本地分析 · 测试分组由录制者指定，程序无法验证游戏内的真实开关。</footer></main></html>""")
     return "".join(s)

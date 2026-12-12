@@ -1,7 +1,7 @@
 {
   "Name": "ht1580.AAMeter",
-  "Description": "Controller-only measurement for controlled tests. Use aam_start and aam_stop. No input or aim changes.",
-  "Version": "1.0.1",
+  "Description": "Automatically records controller samples to the local Northstar log during multiplayer. Use aam_stop to pause and aam_auto to resume.",
+  "Version": "1.1.0",
   "LoadPriority": 10,
   "RequiredOnClient": false,
   "ConCommands": [
@@ -15,13 +15,22 @@
       "Name": "aam_stop",
       "Function": "AAM_Stop",
       "Context": "CLIENT",
-      "HelpString": "Stop capture and flush the measurements into the Northstar client log."
+      "HelpString": "Pause automatic capture or finish a manual capture on this map."
+    },
+    {
+      "Name": "aam_auto",
+      "Function": "AAM_Auto",
+      "Context": "CLIENT",
+      "HelpString": "Resume automatic controller logging."
     }
   ],
   "Scripts": [
     {
       "Path": "aa_meter.nut",
-      "RunOn": "CLIENT && MP"
+      "RunOn": "CLIENT && MP",
+      "ClientCallback": {
+        "After": "AAM_Init"
+      }
     }
   ]
 }

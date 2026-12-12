@@ -98,7 +98,9 @@ def sessions(lines, warnings, sources):
             if header:
                 warnings["incomplete"] += 1
             rows, header = [], None
-            if (len(p) == 5 and p[2] in EFFECTS and p[3] in PHASES
+            if p == ["AAM1", "B", "auto", "test", "1"]:
+                header = ("auto", "test", "auto")
+            elif (len(p) == 5 and p[2] in EFFECTS and p[3] in PHASES
                     and re.fullmatch("[1-9]", p[4])):
                 header = tuple(p[2:])
             else:
@@ -251,7 +253,7 @@ def summarize(key, buckets):
         return item
     test = stats["test"]
     ready = {}
-    for phase in ("off", "stock"):
+    for phase in (() if group == "auto" else ("off", "stock")):
         ref = stats.get(phase)
         if not ref or ref["n"] < MIN_WINDOWS:
             notes.append("need_"+phase)
@@ -265,6 +267,8 @@ def summarize(key, buckets):
     off, stock = ready.get("off"), ready.get("stock")
     value = test["median"]
     if effect == "slowdown":
+        if group == "auto":
+            notes.append("speed_only")
         if off is None or off < 1:
             if off is not None:
                 notes.append("weak")
@@ -296,32 +300,50 @@ def analyze(lines):
     warnings, rejected = Counter(), Counter()
     groups = defaultdict(lambda: defaultdict(list))
     sources = set()
-    result = dict(sessions=0, frames=0, samples=[], windows=[], rejected=rejected, warnings=warnings)
-    for sid, ((effect, phase, group), rows) in enumerate(sessions(lines, warnings, sources), 1):
+    result = dict(sessions=0, auto_chunks=0, frames=0, samples=[], windows=[], rejected=rejected, warnings=warnings)
+    for sid, ((mode, phase, group), rows) in enumerate(sessions(lines, warnings, sources), 1):
         result["sessions"] += 1
-        base = dict(session=sid, effect=effect, phase=phase, group=group)
+        auto = mode == "auto"
+        result["auto_chunks"] += int(auto)
+        base = dict(session=sid, effect=mode, phase=phase, group=group)
         for f in rows:
             if isinstance(f, Frame):
-                result["samples"].append(dict(**base, **asdict(f), filter=reject_frame(f, effect)))
-        for part in segments(rows, effect, rejected):
-            zoom = "transition" if effect=="ads" else ("zoom" if part[0].zoom >= .98 else "hip")
+                if auto:
+                    # Count each sample once, even though three different windows are tested.
+                    reasons = [reject_frame(f, e) for e in EFFECTS]
+                    why = reasons[0] if all(reasons) else ""
+                    if why:
+                        rejected[why] += 1
+                else:
+                    why = reject_frame(f, mode)
+                result["samples"].append(dict(**base, **asdict(f), filter=why))
+            elif auto:
+                rejected[f] += 1
 
-            for window in windows(part, effect):
-                measured, why = measure(window, effect)
-                if why:
-                    rejected[why] += 1
-                    continue
-                direction = ""
-                if effect == "slowdown":
-                    direction = "X+" if measured["control"] > 0 else "X-"
-                key = (effect, group, part[0].gun, part[0].kind, zoom, direction)
-                record = dict(**base, gun=key[2], kind=key[3], zoom=zoom, direction=direction, **measured)
-                result["windows"].append(record)
-                groups[key][phase].append(record)
+        for effect in (EFFECTS if auto else (mode,)):
+            base["effect"] = effect
+            filtered = Counter() if auto else rejected
+            for part in segments(rows, effect, filtered):
+                zoom = "transition" if effect=="ads" else ("zoom" if part[0].zoom >= .98 else "hip")
+
+                for window in windows(part, effect):
+                    measured, why = measure(window, effect)
+                    if why:
+                        rejected[why] += 1
+                        continue
+                    direction = ""
+                    if effect == "slowdown":
+                        direction = "X+" if measured["control"] > 0 else "X-"
+                    key = (effect, group, part[0].gun, part[0].kind, zoom, direction)
+                    record = dict(**base, gun=key[2], kind=key[3], zoom=zoom, direction=direction, **measured)
+                    result["windows"].append(record)
+                    groups[key][phase].append(record)
+            if auto and effect == "rotation" and filtered["timing"]:
+                rejected["timing"] += filtered["timing"]
     result["demo"] = True in sources
     if len(sources) > 1:
         warnings["mixed"] += 1
-        result.update(groups=[], windows=[], samples=[], frames=0, sessions=0)
+        result.update(groups=[], windows=[], samples=[], frames=0, sessions=0, auto_chunks=0)
         return result
     result["frames"] = len(result["samples"])
     result["groups"] = [summarize(k, v) for k, v in sorted(groups.items())]

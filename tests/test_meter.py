@@ -12,6 +12,54 @@ def run(*sets):
 
 
 class MeterTests(unittest.TestCase):
+    def test_auto_classifies_sticks_and_zoom_once(self):
+        data = []
+        for effect, value in (("rotation", .3), ("ads", .375), ("slowdown", 16)):
+            rows = trial(effect, value=value)
+            rows[0] = "AAM1|B|auto|test|1"
+            data.extend(rows)
+        r = run(data)
+        self.assertEqual(r["frames"], 162)
+        self.assertEqual(len(r["windows"]), 18)
+        groups = {g["effect"]: g for g in r["groups"]}
+        self.assertAlmostEqual(groups["rotation"]["score"], .3)
+        self.assertAlmostEqual(groups["ads"]["score"], .375)
+        self.assertIsNone(groups["slowdown"]["score"])
+        self.assertTrue(all(g["relative"] is None and g["group"] == "auto" for g in groups.values()))
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)/"auto"
+            meter.write_report(r, dest)
+            page = (dest/"index.html").read_text(encoding="utf-8")
+            self.assertIn("自动记录", page)
+            self.assertIn("0.300", page)
+            self.assertNotIn("缺少 3 个合格 stock", page)
+            self.assertIn("16.000 °/s", page)
+            self.assertNotIn("相对原版 · 0–1", page)
+            self.assertNotIn("无有效窗口", page)
+
+    def test_auto_incomplete_tail_and_explicit_controls_stay_separate(self):
+        rows = trial(value=.25)
+        rows[0] = "AAM1|B|auto|test|1"
+        r = run(rows, trial(value=.45), trial(phase="off", value=0),
+                trial(phase="stock", value=.6), rows[:-1])
+        self.assertEqual(r["warnings"]["incomplete"], 1)
+        groups = {g["group"]:g for g in r["groups"]}
+        self.assertAlmostEqual(groups["auto"]["score"], .25)
+        self.assertIsNone(groups["auto"]["relative"])
+        self.assertAlmostEqual(groups["1"]["relative"], .75)
+        self.assertEqual(len(r["samples"]), 216)
+
+    def test_auto_empty_or_non_controller_has_no_coefficients(self):
+        for kw in (dict(pad=0),dict(fire=1),dict(stick=.99)):
+            rows = trial(**kw)
+            rows[0] = "AAM1|B|auto|test|1"
+            r = run(rows)
+            self.assertEqual(r["sessions"], 1)
+            self.assertFalse(r["groups"])
+            self.assertEqual(sum(r["rejected"].values()), 54)
+        rows[0] = "AAM1|B|auto|stock|1"
+        self.assertEqual(run(rows)["warnings"]["bad_record"], 1)
+
     def test_only_controller_frames_exported(self):
         for effect in meter.EFFECTS:
             result = run(trial(effect, pad=0))

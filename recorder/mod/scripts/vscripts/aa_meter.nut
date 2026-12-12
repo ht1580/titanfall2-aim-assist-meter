@@ -1,16 +1,102 @@
 untyped
 
+global function AAM_Init
+global function AAM_Auto
 global function AAM_Start
 global function AAM_Stop
 
 struct
 {
+    bool autoEnabled = true
+    bool autoBusy = false
     bool busy = false
     bool stopping = false
     entity previous = null
     entity previousWeapon = null
     int segment = 0
 } file
+
+void function AAM_Init()
+{
+    if ( GetMapName() == "mp_lobby" )
+        return
+    AddCallback_OnClientScriptInit( AAM_Attach )
+}
+
+void function AAM_Attach( entity player )
+{
+    thread AAM_AutoLoop( player )
+}
+
+void function AAM_Auto( array<string> args = [] )
+{
+    if ( file.busy )
+    {
+        printt( "[AA Meter] Wait for Saved before resuming." )
+        return
+    }
+    file.autoEnabled = true
+    printt( "[AA Meter] Automatic controller logging enabled." )
+}
+
+void function AAM_AutoLoop( entity player )
+{
+    player.EndSignal( "OnDestroy" )
+    OnThreadEnd(
+        function() : ()
+        {
+            file.autoBusy = false
+        }
+    )
+    printt( "[AA Meter] Auto ready. Controller samples go to nslog. Use aam_stop to pause." )
+    while ( true )
+    {
+        if ( !file.autoEnabled || file.busy || GetGameState() != eGameState.Playing ||
+             !IsControllerModeActive() )
+        {
+            wait 0.20
+            continue
+        }
+
+        file.autoBusy = true
+        file.segment = 0
+        file.previous = null
+        file.previousWeapon = null
+        array<string> rows = []
+        float started = Time()
+        bool inGap = false
+        while ( file.autoEnabled && !file.busy && rows.len() < 200 && GetGameState() == eGameState.Playing )
+        {
+            float elapsed = Time() - started
+            if ( elapsed < 0.0 || elapsed >= 4.0 )
+                break
+            try
+            {
+                string row = AAM_Sample( rows.len(), elapsed )
+                // A gap resets the target. One marker is enough to break the window.
+                bool gap = !IsValid( file.previous )
+                if ( !gap || !inGap )
+                    rows.append( row )
+                inGap = gap
+            }
+            catch ( ex )
+            {
+                rows.append( AAM_Gap( rows.len(), elapsed, "error" ) )
+                file.autoEnabled = false
+                printt( "[AA Meter] Sample error. Auto paused.", ex )
+                break
+            }
+            wait 0.020
+        }
+        if ( rows.len() > 0 )
+        {
+            printt( "AAM1|B|auto|test|1" )
+            AAM_Write( rows )
+        }
+        file.autoBusy = false
+        WaitFrame()
+    }
+}
 
 void function AAM_Start( array<string> args = [] )
 {
@@ -46,20 +132,19 @@ void function AAM_Start( array<string> args = [] )
         printt( "[AA Meter] Start during active play in a controlled session." )
         return
     }
+    file.autoEnabled = false
     file.busy = true
     file.stopping = false
-    file.segment = 0
-    file.previous = null
-    file.previousWeapon = null
     thread AAM_Record( effect, phase, groupID )
 }
 
 void function AAM_Stop( array<string> args = [] )
 {
+    file.autoEnabled = false
     if ( file.busy )
         file.stopping = true
     else
-        printt( "[AA Meter] No recording in progress." )
+        printt( "[AA Meter] Auto paused. Use aam_auto to resume." )
 }
 
 string function AAM_Gap( int index, float elapsed, string reason )
@@ -152,6 +237,11 @@ void function AAM_Record( string effect, string phase, string groupID )
     )
     printt( "[AA Meter] Starts in 2 s. Close console and use controller only. Label only. No settings changed." )
     wait 2.0
+    while ( file.autoBusy )
+        WaitFrame()
+    file.segment = 0
+    file.previous = null
+    file.previousWeapon = null
     array<string> rows = []
     float startTime = Time()
     while ( !file.stopping && rows.len() < 1500 )
@@ -174,6 +264,12 @@ void function AAM_Record( string effect, string phase, string groupID )
 
     // Deferred output keeps console/file logging out of the measurement loop.
     printt( "AAM1|B|" + effect + "|" + phase + "|" + groupID )
+    AAM_Write( rows )
+    printt( "[AA Meter] Saved to Northstar log. Samples:", rows.len() )
+}
+
+void function AAM_Write( array<string> rows )
+{
     foreach ( int i, string row in rows )
     {
         printt( row )
@@ -181,5 +277,4 @@ void function AAM_Record( string effect, string phase, string groupID )
             WaitFrame()
     }
     printt( format( "AAM1|E|%d", rows.len() ) )
-    printt( "[AA Meter] Saved to Northstar log. Samples:", rows.len() )
 }

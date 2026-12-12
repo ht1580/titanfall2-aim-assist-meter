@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 import zipfile
+import tempfile
+import meter
 
 ROOT = Path(__file__).resolve().parent
 
@@ -11,18 +13,26 @@ ROOT = Path(__file__).resolve().parent
 def pack(exe):
     mod = ROOT/"recorder"
     manifest = json.loads((mod/"mod.json").read_text(encoding="utf-8"))
-    zip_path = exe.parent/("AA-Meter-"+manifest["Version"]+".zip")
-    files = {name: ROOT/name for name in ("README.md", "METHOD.md", "examples/synthetic.txt")}
+    zip_path = exe.parent/("AA-Meter-"+manifest["Version"]+"-Windows-x64.zip")
+    files = {name: ROOT/name for name in ("00-先看这里.html", "QUICKSTART.md", "README.md", "METHOD.md", "examples/synthetic.txt")}
     files["AA-Meter.exe"] = exe
     for member in ["mod.json"] + ["mod/scripts/vscripts/"+x["Path"] for x in manifest["Scripts"]]:
         files["mods/"+manifest["Name"]+"/"+member] = mod/member
-    with zipfile.ZipFile(zip_path, "x", zipfile.ZIP_DEFLATED) as archive:
-        for name, path in files.items():
-            archive.write(path, name)
-    with zipfile.ZipFile(zip_path) as archive:
-        if (archive.testzip() or set(archive.namelist()) != set(files)
-                or any(archive.read(n) != p.read_bytes() for n,p in files.items())):
-            raise ValueError("Package verification failed")
+    with tempfile.TemporaryDirectory() as temp:
+        report = Path(temp)/"report"
+        sample = meter.analyze(meter.read_files([files["examples/synthetic.txt"]]))
+        if not sample["demo"] or len(sample["windows"]) != 54:
+            raise ValueError("Unexpected example data")
+        meter.write_report(sample, report)
+        for path in report.iterdir():
+            files["examples/report/"+path.name] = path
+        with zipfile.ZipFile(zip_path, "x", zipfile.ZIP_DEFLATED) as archive:
+            for name, path in files.items():
+                archive.write(path, name)
+        with zipfile.ZipFile(zip_path) as archive:
+            if (archive.testzip() or set(archive.namelist()) != set(files)
+                    or any(archive.read(n) != p.read_bytes() for n,p in files.items())):
+                raise ValueError("Package verification failed")
     print(zip_path, hashlib.sha256(zip_path.read_bytes()).hexdigest())
 
 
