@@ -58,7 +58,11 @@ def run(dll, root):
             f.flush()
             time.sleep(.35)
             frame(obj)
+            f.write(("\n"+prefix+"AAM1|M|start\n").encode()+part)
+            f.flush()
             assert unload(obj)
+            other, = set((mod/"logs").glob("AA-Meter-*.log"))-{out}
+            assert other.read_text(encoding="ascii").splitlines()==lines
         assert out.read_text(encoding="ascii").splitlines()==lines*2
         r=meter.analyze(meter.read_files([out]))
         assert r["auto_chunks"]==2 and abs(r["estimate"]["value"]-.6)<1e-4

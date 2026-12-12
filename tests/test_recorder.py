@@ -16,6 +16,8 @@ class Contract(unittest.TestCase):
         self.assertEqual(cfg["RunOn"], "CLIENT && MP")
         self.assertEqual(cfg["ClientCallback"]["After"], "AAM_Init")
         self.assertIn("global function AAM_Init", SCRIPT)
+        self.assertIn("if ( !file.mapStarted )", SCRIPT)
+        self.assertEqual(SCRIPT.count("AAM1|M|start"), 1)
         self.assertIn("AddCallback_OnClientScriptInit( AAM_Attach )", SCRIPT)
         self.assertIn('player.EndSignal( "OnDestroy" )', SCRIPT)
         self.assertIn('GetMapName() == "mp_lobby"', SCRIPT)

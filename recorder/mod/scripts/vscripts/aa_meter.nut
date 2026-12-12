@@ -8,6 +8,7 @@ global function AAM_Stop
 struct
 {
     bool autoEnabled = true
+    bool mapStarted = false
     bool writing = false
     bool autoBusy = false
     bool busy = false
@@ -86,6 +87,12 @@ void function AAM_AutoLoop( entity player )
             continue
         }
 
+        // Mark the first active capture in this map VM, once across respawns.
+        if ( !file.mapStarted )
+        {
+            printt( "AAM1|M|start" )
+            file.mapStarted = true
+        }
         file.autoBusy = true
         file.segment = 0
         file.previous = null

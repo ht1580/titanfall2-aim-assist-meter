@@ -1,7 +1,7 @@
 {
   "Name": "ht1580.AAMeter",
   "Description": "Automatically records controller samples to the local Northstar log during multiplayer. Use aam_stop to pause and aam_auto to resume.",
-  "Version": "1.2.0",
+  "Version": "1.3.0",
   "LoadPriority": 10,
   "RequiredOnClient": false,
   "ConCommands": [

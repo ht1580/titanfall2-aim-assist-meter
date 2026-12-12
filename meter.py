@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
+import matchfit
 from report import render
 
 EFFECTS = ("rotation", "slowdown", "ads")
@@ -328,12 +329,14 @@ def analyze(lines):
     sources = set()
     seconds = 0.0
     intervals = 0
-    result = dict(estimate=None, sample_hz=None, sessions=0, auto_chunks=0, frames=0, samples=[], windows=[], rejected=rejected, warnings=warnings)
+    result = dict(match_rows=[], match_groups=[], estimate=None, sample_hz=None, sessions=0, auto_chunks=0, frames=0, samples=[], windows=[], rejected=rejected, warnings=warnings)
     for sid, ((mode, phase, group), rows) in enumerate(sessions(lines, warnings, sources), 1):
         result["sessions"] += 1
         auto = mode == "auto"
         result["auto_chunks"] += int(auto)
         base = dict(session=sid, effect=mode, phase=phase, group=group)
+        if auto:
+            result["match_rows"].extend(matchfit.collect(rows, sid))
         previous = None
         for f in rows:
             if isinstance(f, Frame):
@@ -376,15 +379,18 @@ def analyze(lines):
     result["demo"] = True in sources
     if len(sources) > 1:
         warnings["mixed"] += 1
-        result.update(groups=[], windows=[], samples=[], frames=0, sessions=0, auto_chunks=0)
+        result.update(match_rows=[], groups=[], windows=[], samples=[], frames=0, sessions=0, auto_chunks=0)
         return result
     result["frames"] = len(result["samples"])
     result["groups"] = [summarize(k, v) for k, v in sorted(groups.items())]
     result["estimate"] = rotation_estimate(result["groups"], groups)
+    result["match_groups"] = matchfit.solve(result["match_rows"])
+    if result["match_groups"] and result["match_groups"][0]["value"] is not None:
+        result["estimate"] = result["match_groups"][0]
     result["sample_hz"] = intervals / seconds if seconds else None
     if not result["sessions"]:
         warnings["missing"] += 1
-    elif not result["windows"]:
+    elif not result["windows"] and not result["estimate"]:
         warnings["short"] += 1
     if any("need_test" in g["notes"] for g in result["groups"]):
         warnings["need_test"] += 1
@@ -393,14 +399,17 @@ def analyze(lines):
 
 def write_report(result, dest):
     dest.mkdir(parents=True, exist_ok=False)
-    for name, key in (("frames", "samples"), ("windows", "windows")):
+    for name, key in (("frames", "samples"), ("windows", "windows"), ("match", "match_rows")):
+        if key == "match_rows" and not result[key]:
+            continue
         rows = result[key]
         with (dest/(name+".csv")).open("w", newline="", encoding="utf-8-sig") as f:
             if rows:
                 writer = csv.DictWriter(f, fieldnames=list(rows[0]))
                 writer.writeheader()
                 writer.writerows(rows)
-    summary = {k:v for k,v in result.items() if k not in ("samples", "windows")}
+    summary = {k:v for k,v in result.items() if k not in ("samples", "windows", "match_rows")}
+    summary["match_count"] = len(result["match_rows"])
     summary["valid_windows"] = len(result["windows"])
     (dest/"summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False), encoding="utf-8")
     (dest/"index.html").write_text(render(summary), encoding="utf-8")
@@ -409,7 +418,22 @@ def write_report(result, dest):
 def read_files(files):
     for path in files:
         with path.open("r", encoding="utf-8-sig", errors="replace") as f:
-            yield from f
+            # Raw Northstar logs can span maps. Use the newest marker for
+            # automatic chunks only, preserving explicitly labelled trials.
+            last = 0
+            for i, line in enumerate(f, 1):
+                if "AAM1|M|start" in line and wrap_record(line) == "AAM1|M|start":
+                    last = i
+            f.seek(0)
+            skip = False
+            for i, line in enumerate(f, 1):
+                if i <= last:
+                    row = wrap_record(line)
+                    if row.startswith("AAM1|B|"):
+                        skip = row.startswith("AAM1|B|auto|")
+                    if skip:
+                        continue
+                yield line
         yield None
 
 
@@ -419,7 +443,7 @@ def main():
         if stream is not None and not stream.isatty() and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="AA Meter | Titanfall 2 offline controller analysis")
-    parser.add_argument("logs", nargs="*", type=Path, help="Northstar log(s) from the same controlled experiment")
+    parser.add_argument("logs", nargs="*", type=Path, help="AA Meter log or Northstar log from the match")
     parser.add_argument("-o", "--out", type=Path, help="New output directory")
     parser.add_argument("--no-open", action="store_true", help="Do not open the HTML report")
     args = parser.parse_args()
@@ -437,7 +461,10 @@ def main():
         result = analyze(read_files(list(dict.fromkeys(p.resolve() for p in args.logs))))
         write_report(result, dest)
         print(dest/"index.html")
-        print("Sessions:", result["sessions"], "valid windows:", len(result["windows"]))
+        print("Sessions:", result["sessions"], "match windows:", len(result["match_rows"]),
+              "component windows:", len(result["windows"]))
+        estimate = result["estimate"]
+        print("Horizontal follow:", f'{estimate["value"]:.3f}' if estimate else "insufficient data")
         if os.name == "nt" and not args.no_open:
             os.startfile(str((dest/"index.html").resolve()))
     except OSError as e:

@@ -50,7 +50,7 @@ struct Writer {
     fs::path profile, folder;
     FILETIME launched{};
     ULONGLONG next{};
-    unsigned count{};
+    unsigned count{}, mapIndex{};
     bool started{}, overlong{}, failed{};
     std::string partial, block;
     std::array<char,65536> buffer{};
@@ -102,8 +102,8 @@ struct Writer {
             SYSTEMTIME t{};
             GetLocalTime(&t);
             wchar_t name[128]{};
-            swprintf_s(name,L"AA-Meter-%04u%02u%02u-%02u%02u%02u-%03u-%lu.log",
-                       t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,t.wMilliseconds,GetCurrentProcessId());
+            swprintf_s(name,L"AA-Meter-%04u%02u%02u-%02u%02u%02u-%03u-%lu-%u.log",
+                       t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,t.wMilliseconds,GetCurrentProcessId(),mapIndex);
             output = CreateFileW((folder/name).c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,
                                 CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
             if (output == INVALID_HANDLE_VALUE) { failed = true; return; }
@@ -115,6 +115,13 @@ struct Writer {
 
     void line(View row) {
         if (row.empty() || failed) return;
+        if (row == "AAM1|M|start") {
+            block.clear();
+            if (output != INVALID_HANDLE_VALUE) CloseHandle(output);
+            output = INVALID_HANDLE_VALUE;
+            ++mapIndex;
+            return;
+        }
         if (row.starts_with("AAM1|B|")) {
             block.assign(row);
             block += '\n';

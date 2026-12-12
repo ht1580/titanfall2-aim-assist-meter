@@ -18,8 +18,8 @@ NOTES = {
     "center": "开镜初始偏角太小", "unstable": "摇杆幅度或垂直视角不稳", "jump": "时间过短或视角跳变",
     "bad_record": "记录损坏或缺行，整段已排除", "incomplete": "录制未结束，整段已排除",
     "missing": "没有完整记录。请确认记录器已加载，进入多人对局用手柄操作至少 10 秒，再导入本次测量日志。",
-    "short": "没有合格窗口。跟随时保持横移且松开右杆，减速时稳住右杆，开镜实验要完成全程。",
-    "need_test": "每组至少要有 3 个合格的待测窗口。", "need_off": "缺少 3 个合格 off 窗口。",
+    "short": "这份记录无法提供稳定估计。请检查是否有持续的手柄交战数据。",
+    "need_test": "分项测量每组至少需要 3 个合格窗口。", "need_off": "缺少 3 个合格 off 窗口。",
     "need_stock": "缺少 3 个合格 stock 窗口。", "mismatch_off": "关闭组距离或输入条件不匹配。",
     "mismatch_stock": "原版组距离或输入条件不匹配。", "outside": "原始值超出 0–1，检查手动输入及场景差异。",
     "uncalibrated": "尚未扣除关闭组，仅表示表观响应。", "spread": "窗口之间波动较大，建议重复实验。",
@@ -96,9 +96,14 @@ def headline(summary):
     hz = f"连续采样 {rate:.1f} Hz" if rate else "采样频率待测"
     heading = f'<article><div class="row"><h2>实测旋转跟随系数</h2><small>{hz}</small></div>'
     if not e:
-        return heading + '<div class="big">—</div><p>没有足够的旋转跟随样本。松开右杆、保持单一目标靠近准星，用左杆往返横移，至少取得 3 个合格窗口。</p></article>'
+        return heading + '<div class="big">—</div><p>本次无法稳定区分手动转向与目标跟随。请查看下方样本诊断。没有结果不代表强度为零。</p></article>'
     title = f'{KIND[e["kind"]]} · {ZOOM[e["zoom"]]} · {escape(e["gun"])}'
-    group = "自动" if e["group"] == "auto" else "手动组 " + e["group"]
+    if e.get("method") == "match":
+        return (heading + f'<div class="big" style="color:var(--mint)">{fmt(e["value"])}</div>'
+                f'<p>实战估算 · {title} · {e["chunks"]} 个片段 · {e["n"]} 个短窗口，其中 {e["firing"]} 个有开火输入</p>'
+                f'<p>分批复算 {fmt(e["low"])} 至 {fmt(e["high"])} · 未裁剪 {fmt(e["raw"])}</p>'
+                '<p>已考虑右杆输入和开火状态。显示通过检查且窗口最多的一组。动作延迟、后坐力和主动跟枪仍可能影响结果。分批复算范围仅描述稳定性。</p></article>')
+    group = "自然松杆片段" if e["group"] == "auto" else "手动组 " + e["group"]
     method = "两向中位数等权" if e["balanced"] else "合并中位数，建议补足双向移动"
     baseline = "已扣除关闭组" if e["offset"] is not None else "未扣除关闭组"
     note = ""
@@ -111,31 +116,45 @@ def headline(summary):
             + note + '</article>')
 
 
+def match_table(groups):
+    reasons = {"short":"同组样本少", "coupled":"目标运动不足或与操作难以分开", "unstable":"分批结果不稳或噪声过大"}
+    rows = []
+    for g in groups:
+        label = f'{KIND[g["kind"]]} · {ZOOM[g["zoom"]]} · {escape(g["gun"])}'
+        status = reasons.get(g["reason"], fmt(g["value"]))
+        rows.append(f'<tr><td>{label}</td><td>{g["chunks"]}</td><td>{g["n"]}</td><td>{g["firing"]}</td><td>{status}</td></tr>')
+    return ('<aside><div class="row"><h3>实战样本诊断</h3><a href="match.csv">导出短窗口</a></div>'
+            '<div class="scroll"><table><thead><tr><th>条件</th><th>片段</th><th>短窗口</th><th>含开火</th><th>跟随估计</th></tr></thead>'
+            '<tbody>'+''.join(rows)+'</tbody></table></div><p>每组至少 24 个短窗口，来自至少 5 个记录片段。控制输入后仍需有可区分的目标运动。实战估算不足时，优先查看自然松杆片段。</p></aside>')
+
+
 def render(summary):
     s = ['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
          '<title>AA Meter · 手柄辅瞄测量</title><style>'+STYLE+'</style><main>',
          '<div class="brand">AA METER / TITANFALL 2</div><h1>手柄辅瞄测量</h1>',
          '<p>观测系数表示这组场景中视角的实际响应。各项分母不同，请分别阅读。缺少证据时显示 —。</p>',
-         f'<div class="bar"><b>{summary["sessions"]} 个记录片段　 {summary["frames"]} 条手柄采样　 {summary["valid_windows"]} 个有效窗口</b>',
+         f'<div class="bar"><b>{summary["sessions"]} 个记录片段　 {summary["frames"]} 条手柄采样　 {summary["match_count"]} 个实战短窗口　 {summary["valid_windows"]} 个分项窗口</b>',
          '<div class="links"><a href="frames.csv">采样数据</a><a href="windows.csv">窗口数据</a><a href="summary.json">JSON</a></div></div>']
     s.append(headline(summary))
+    if summary["match_groups"]:
+        s.append(match_table(summary["match_groups"]))
     if summary["demo"]:
         s.insert(3, '<aside class="warn"><b>合成示例</b>　这些数字来自已知输入，只用于检验算法。请单独导入游戏日志进行实测。</aside>')
     if summary.get("auto_chunks"):
-        s.append('<aside><h3>自动记录 · 手柄</h3><p>自动片段按项目分别估算。旋转跟随和开镜拉入显示观测值，准星减速可查看转速。没有单独录制的对照时，不推算相对原版倍率。自动片段与手动实验分开统计。</p></aside>')
+        s.append('<aside><h3>自动记录 · 手柄</h3><p>下面仅列分项分析，另用严格条件筛选。分项空缺不影响上方实战估算。旋转跟随和开镜拉入显示观测值，准星减速可查看转速。没有单独录制的对照时，不推算相对原版倍率。自动片段与手动实验分开统计。</p></aside>')
     for k, n in summary["warnings"].items():
         s.append(f'<p class="warn">{NOTES[k]} × {n}</p>')
     for g in sorted(summary["groups"], key=lambda g: (g["group"], ["rotation", "slowdown", "ads"].index(g["effect"]))):
         s.append(panel(g))
     if summary["rejected"]:
-        s.append('<aside><h3>未采用的记录</h3><p>计数按各项检查触发的次数统计，包含单帧、断点和窗口。</p>')
+        s.append('<aside><h3>未采用的记录 · 分项分析</h3><p>这些限制仅适用于分项分析。实战估算可采用开火及主动推杆时的记录。计数按各项检查触发的次数统计，包含单帧、断点和窗口。</p>')
         for reason, count in summary["rejected"].items():
             s.append(f'<div class="row"><span>{NOTES[reason]}</span><b>{count}</b></div>')
         s.append('</aside>')
     s.append("""<aside><h3>怎样读数</h3><ul>
-<li>旋转跟随测量松开右杆时，视角随对象水平角度变化的比例。开镜拉入测量初始角差被消除的比例。</li>
+<li>分项旋转跟随测量松开右杆时，视角随对象水平角度变化的比例。开镜拉入测量初始角差被消除的比例。</li>
 <li>减速比较相似推杆输入下的转向速度。关闭组缺失时无法确定减速量。</li>
 <li>相对原版以同条件关闭组为 0、原版组为 1。约定换算等于该值乘以 0.6，无法用来证明游戏内部常数。</li>
 <li>0 和 1 是显示边界。请结合未裁剪值、样本数量和离散程度判断是否需要重测。相同录制内多个窗口可能相关。</li>
-</ul></aside><footer>AA Meter 1.2.0 · 仅在本地分析 · 测试分组由录制者指定，程序无法验证游戏内的真实开关。</footer></main></html>""")
+</ul></aside><footer>AA Meter 1.3.0 · 仅在本地分析 · 测试分组由录制者指定，程序无法验证游戏内的真实开关。</footer></main></html>""")
     return "".join(s)
